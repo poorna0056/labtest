@@ -1,0 +1,51 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Minimal Glue job for dev/POC
+
+Parameters:
+  JobName:
+    Type: String
+    Default: member-assessment-etl-dev
+  ScriptS3Path:
+    Type: String
+    Description: e.g. s3://my-bucket/glue/scripts/member_assessment_etl.py
+  TempS3Path:
+    Type: String
+    Description: e.g. s3://my-bucket/glue/temp/
+
+Resources:
+  GlueRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: glue.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSGlueServiceRole
+        - arn:aws:iam::aws:policy/AmazonS3FullAccess   # POC only - tighten later
+
+  GlueJob:
+    Type: AWS::Glue::Job
+    Properties:
+      Name: !Ref JobName
+      Role: !GetAtt GlueRole.Arn
+      GlueVersion: '4.0'
+      WorkerType: G.1X
+      NumberOfWorkers: 2
+      Timeout: 30
+      MaxRetries: 0
+      Command:
+        Name: glueetl
+        PythonVersion: '3'
+        ScriptLocation: !Ref ScriptS3Path
+      DefaultArguments:
+        '--job-language': python
+        '--TempDir': !Ref TempS3Path
+        '--enable-glue-datacatalog': 'true'
+        '--enable-continuous-cloudwatch-log': 'true'
+
+Outputs:
+  JobName:
+    Value: !Ref GlueJob
